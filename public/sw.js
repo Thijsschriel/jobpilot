@@ -1,5 +1,5 @@
-const cacheName = 'jobpilot-shell-v5';
-const files = new Set(['/', '/style.css?v=5', '/app.js?v=5', '/icons.js', '/model.js', '/cv.js', '/icon.svg', '/manifest.webmanifest']);
+const cacheName = 'jobpilot-shell-v6';
+const files = new Set(['/', '/style.css?v=6', '/app.js?v=6', '/icons.js', '/model.js', '/cv.js', '/icon.svg', '/manifest.webmanifest']);
 self.addEventListener('install', event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
   await cache.addAll([...files].map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'})));

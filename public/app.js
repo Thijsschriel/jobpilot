@@ -11,7 +11,8 @@ const stored = (key,fallback)=>{try{return JSON.parse(localStorage.getItem('jobp
 const save = (key,value)=>localStorage.setItem('jobpilot:'+key,JSON.stringify(value));
 let profile = {...defaultProfile,...stored('profile',{})};
 let state = {...{saved:{}, hidden:[], compare:[], tracking:{}, dna:{}, following:[], reports:[], searches:[], alerts:{}, theme:'light'},...stored('state',{})};
-let catalog = {jobs:[],sources:[],checked:null};
+const bundledCatalog = null;
+let catalog = bundledCatalog || {jobs:[],sources:[],checked:null};
 let directory = [];
 let loading = false;
 let searchError = '';
@@ -142,7 +143,7 @@ function jobSearch() {
   const open=matchMedia('(min-width: 760px)').matches?' open':'';
   return `<div class="vacancy-directory">
     <div class="vacancy-page-heading">
-      <div><h1>Vacatures</h1><p>${catalog.checked?'Laatst opgehaald op '+date(catalog.checked):'Vacatures van aangesloten werkgevers'}</p></div>
+      <div><h1>Vacatures</h1><p>${catalog.checked?(catalog.reserve?'Opgeslagen versie van ':'Laatst opgehaald op ')+date(catalog.checked):'Vacatures van aangesloten werkgevers'}</p></div>
       ${btn(loading?'Bezig met zoeken…':'Ververs vacatures','search','','search')}
     </div>
     <div class="vacancy-layout">
@@ -174,7 +175,7 @@ function jobSearch() {
           ${select('Sorteren','sort',filters.sort,sortOptions,'filters')}
         </div>
         ${searchError?notice(escape(searchError)):''}
-        ${loading?'<div class="vacancy-grid"><div class="skeleton"></div><div class="skeleton"></div></div>':
+        ${loading&&!catalog.checked?'<div class="vacancy-grid"><div class="skeleton"></div><div class="skeleton"></div></div>':
           jobs.length?'<div class="vacancy-grid">'+jobs.slice(0,limit).map(j=>card(j)).join('')+'</div>':
           empty('Geen vacatures gevonden',catalog.checked?(filters.minimum||filters.hours?'De loon- en urenfilters tonen alleen vacatures waarvoor de bron die gegevens vermeldt.':'Zoek op een andere term of wis je filters.'):'Haal eerst actuele vacatures op.',catalog.checked?btn('Wis filters','clear'):btn('Vacatures ophalen','search','primary'))}
         ${jobs.length>limit?'<div class="bottomline">'+btn('Toon meer vacatures','more')+'</div>':''}
@@ -251,7 +252,7 @@ function mapPage() {
   const selected=jobs.find(j=>j.id===selectedMap)||jobs[0];
   const point=position(selected?.location)||position(profile.city);
   const map=point?'<iframe class="map" title="OpenStreetMap · '+(selected?'plaatscentrum van gekozen vacature':'regio rond je woonplaats')+'" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+[point[1]-.12,point[0]-.065,point[1]+.12,point[0]+.065].join('%2C')+'&amp;layer=mapnik'+(selected?'&amp;marker='+point.join('%2C'):'')+'"></iframe>':'';
-  const summary=loading?'Vacatures ophalen…':catalog.checked?`${jobs.length} ${jobs.length===1?'vacature':'vacatures'} met een bekende locatie binnen de actieve filters.`:'Er zijn nog geen vacatures opgehaald.';
+  const summary=catalog.checked?`${jobs.length} ${jobs.length===1?'vacature':'vacatures'} met een bekende locatie binnen de actieve filters.`+(catalog.reserve?' Opgeslagen versie van '+date(catalog.checked)+'.':''):loading?'Vacatures ophalen…':'Er zijn nog geen vacatures opgehaald.';
   return intro('Vacaturekaart','Kies een vacature om het plaatscentrum op de kaart te zien.',btn('Ververs vacatures','search','','search'))+
     '<div class="panel stack"><p role="status">'+summary+'</p>'+(searchError?notice(escape(searchError)):'')+
     (selected?select('Vacaturelocatie','map',selected.id,options):catalog.checked?btn('Wis filters','clear'):'')+
@@ -293,18 +294,6 @@ async function apiJson(url,options) {
   return {response,result};
 }
 
-async function loadReserve() {
-  if(catalog.checked) return;
-  try {
-    const {response,result}=await apiJson('/catalog.json');
-    if(response.ok && result?.checked && Array.isArray(result.jobs) && !catalog.checked) {
-      catalog={...result,reserve:true};
-    }
-  } catch {
-    // Local installations may have no bundled reserve.
-  }
-}
-
 async function search() {
   if(loading) return;
   loading=true;
@@ -312,13 +301,12 @@ async function search() {
   render();
   try {
     const {response,result}=await apiJson('/api/jobs?refresh=1',{cache:'no-store',signal:AbortSignal.timeout(22000)});
-    if(Array.isArray(result?.jobs) && (result.jobs.length || response.ok || !catalog.checked)) catalog=result;
+    if(Array.isArray(result?.jobs) && (response.ok || (!catalog.checked && result.jobs.length))) catalog=result;
     if(!response.ok) throw new Error(result.error||'Zoeken is mislukt.');
     const failed=result.sources.filter(s=>!s.ok).map(s=>s.employer);
     if(failed.length) searchError='Bron tijdelijk niet bereikbaar: '+failed.join(', ')+'. Eerder opgehaalde resultaten kunnen nog zichtbaar zijn.';
     toast(result.jobs.filter(j=>!j.closed).length+' openstaande vacatures in de catalogus.');
   } catch(error) {
-    await loadReserve();
     searchError=error.message==='Failed to fetch'?'De server is tijdelijk niet bereikbaar.':error.message;
     if(catalog.reserve) searchError='Live ophalen is tijdelijk mislukt. Je ziet vacatures die op '+date(catalog.checked)+' zijn opgehaald.';
     toast(searchError);
@@ -542,7 +530,7 @@ function fetchEmptyCatalog() {
 window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render();$('#content').focus({preventScroll:true});fetchEmptyCatalog();});
 render();
 Promise.allSettled([
-  apiJson('/api/jobs').then(({response,result})=>{if(response.ok&&Array.isArray(result?.jobs)&&!catalog.checked) catalog=result;}),
+  apiJson('/api/jobs').then(({response,result})=>{if(response.ok&&Array.isArray(result?.jobs)&&result.checked&&(!catalog.checked||result.checked>=catalog.checked)) catalog=result;}),
   apiJson('/api/sources').then(({response,result})=>{if(response.ok&&Array.isArray(result)) directory=result;})
 ]).then(()=>{render();fetchEmptyCatalog();});
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});

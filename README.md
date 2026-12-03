@@ -29,7 +29,7 @@ Loon en uren komen alleen uit herkenbare tekst in de bron. Gegevens kunnen ontbr
 
 ## Hosting en geplande zoekopdrachten
 
-Draai vóór de hostingbuild desgewenst `node src/snapshot.js` met toegang tot de openbare vacaturebronnen. De build neemt dan een gedateerde reserve op met vacaturegegevens en bronlinks. Deze wordt getoond als live ophalen mislukt en de catalogus leeg is.
+Draai vóór de hostingbuild desgewenst `node src/snapshot.js` met toegang tot de openbare vacaturebronnen. De build bundelt dan gedateerde vacaturegegevens en bronlinks in de app zelf. De nieuwste succesvol opgehaalde catalogus krijgt voorrang zodra die beschikbaar is. Via **Ververs vacatures** kun je live ophalen.
 
 `npm run build` maakt `dist/server/index.js`, een Cloudflare Worker in ESM-formaat met de webapp en API. De Worker gebruikt standaard zijn edge-cache. Voor duurzame opslag configureer je een D1-binding `JOBPILOT_DB` en voer je de volgende SQL uit op die database.
 
