@@ -1,9 +1,21 @@
-const cacheName = 'jobpilot-shell-v4';
-const files = ['/', '/style.css', '/app.js', '/icons.js', '/model.js', '/cv.js', '/icon.svg','/manifest.webmanifest'];
-self.addEventListener('install', event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files))));
-self.addEventListener('activate', event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(x=>x.startsWith('jobpilot-shell-') && x!==cacheName).map(x=>caches.delete(x))))));
+const cacheName = 'jobpilot-shell-v5';
+const files = new Set(['/', '/style.css?v=5', '/app.js?v=5', '/icons.js', '/model.js', '/cv.js', '/icon.svg', '/manifest.webmanifest']);
+self.addEventListener('install', event=>event.waitUntil((async()=>{
+  const cache=await caches.open(cacheName);
+  await cache.addAll([...files].map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'})));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', event=>event.waitUntil((async()=>{
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(key=>key.startsWith('jobpilot-shell-')&&key!==cacheName).map(key=>caches.delete(key)));
+  await self.clients.claim();
+})()));
 self.addEventListener('fetch', event=>{
   const url = new URL(event.request.url);
-  if(event.request.method !== 'GET' || url.origin !== self.location.origin || !files.includes(url.pathname)) return;
-  event.respondWith(fetch(event.request).catch(()=>caches.match(event.request)));
+  const path=event.request.mode==='navigate' && url.pathname==='/' ? '/' : url.pathname+url.search;
+  if(event.request.method !== 'GET' || url.origin !== self.location.origin || !files.has(path)) return;
+  event.respondWith(fetch(event.request,{cache:'no-store'}).catch(async()=>{
+    const cache=await caches.open(cacheName);
+    return await cache.match(path) || Response.error();
+  }));
 });

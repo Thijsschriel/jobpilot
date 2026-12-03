@@ -26,7 +26,7 @@ createServer(async (req,res)=>{
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (!Object.hasOwn(assetTypes,file)) { res.writeHead(404).end(); return; }
     const body = await readFile(new URL('../public/'+file,import.meta.url));
-    res.writeHead(200,{'Content-Type':assetTypes[file],'X-Content-Type-Options':'nosniff'}).end(body);
+    res.writeHead(200,{'Content-Type':assetTypes[file],'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'}).end(body);
   } catch (error) {
     console.error(error.message);
     res.writeHead(500).end('Er ging iets mis.');

@@ -48,7 +48,7 @@ export default {
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (!Object.hasOwn(assets,file)) return new Response('Pagina niet gevonden',{status:404});
     const [type,body] = assets[file];
-    return new Response(body,{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff'}});
+    return new Response(body,{headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'}});
   }
 };
 
