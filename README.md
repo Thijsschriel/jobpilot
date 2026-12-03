@@ -17,6 +17,8 @@ Profielen, favorieten, vergelijkingen, sollicitaties en Job DNA staan in de brow
 
 ## Bronnen en score
 
+De **Cv-maker** staat in het menu onder **Mijn carrière** en op mobiel onder **Meer**. Stel je cv samen met eigen gegevens en gebruik **Opslaan als PDF** om het afdrukvenster van je apparaat te openen. Het concept blijft in je browser en valt onder de bestaande opties voor exporteren en wissen.
+
 - [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html) levert openbare werkgeversborden. De connector vraagt alleen vacaturegegevens op en toont de door de bron aangeleverde link. Zie de bronnendirectory in `src/vacancies.js`.
 - De openbare SmartRecruiters-API levert vacatures van JYSK in de regio Utrecht. Een praktijkcontrole leverde actuele records van Adyen, Databricks en JYSK op.
 - [Indeed Job Sync](https://docs.indeed.com/job-sync-api) documenteert het publiceren en beheren van vacatures via ATS-partners. Voor inname is een afzonderlijke overeenkomst of toegestane feed nodig.

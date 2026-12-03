@@ -1,4 +1,5 @@
 import {icon} from './icons.js';
+import {cvEditor, cvPreview, fillFromProfile} from './cv.js';
 import {defaultProfile, assess, salary, parsePilot, split, position} from './model.js';
 
 const $ = selector=>document.querySelector(selector);
@@ -22,7 +23,7 @@ let selectedMap = '';
 const stages = ['Interessant','Opgeslagen','Gesolliciteerd','Uitgenodigd','Sollicitatiegesprek','Aanbod ontvangen','Afgewezen','Aangenomen'];
 const menus = [
   ['Werkruimte',[['dashboard','Dashboard','grid'],['vacatures','Vacatures zoeken','search'],['ontdekken','Ontdekken','compass'],['kaart','Vacaturekaart','map']]],
-  ['Mijn carrière',[['opgeslagen','Opgeslagen','save'],['vergelijken','Vergelijken','compare'],['tracker','Sollicitatietracker','box'],['pilot','Pilot AI','spark'],['dna','Job DNA','dna']]],
+  ['Mijn carrière',[['opgeslagen','Opgeslagen','save'],['vergelijken','Vergelijken','compare'],['tracker','Sollicitatietracker','box'],['cv','Cv-maker','box'],['pilot','Pilot AI','spark'],['dna','Job DNA','dna']]],
   ['Account',[['werkgevers','Werkgevers','building'],['profiel','Mijn profiel','user'],['instellingen','Instellingen','gear']]]
 ];
 const extra = {home:'Welkom',privacy:'Privacy',calculator:'Salariscalculator',assistent:'Sollicitatieassistent',onboarding:'Onboarding'};
@@ -203,10 +204,14 @@ function assistant() {
   return intro('Sollicitatieassistent','Maak een concept met feiten uit je profiel en de geselecteerde vacature.')+'<form id="assistant-form" class="panel stack">'+select('Vacature','job',activeJob,[['','Selecteer een vacature'],...jobs.map(j=>[j.id,j.title+' · '+j.company])])+select('Voorbereiding','kind','motivatie',[['motivatie','Motivatiebrief'],['cv','Cv aanpassen'],['gesprek','Sollicitatiegesprek'],['vragen','Vragen voor werkgever'],['email','Professionele e-mail'],['loon','Salarisonderhandeling']])+btn('Maak concept','assistant','primary','spark')+'<div id="assistant-output" aria-live="polite"></div></form>';
 }
 function privacy() {
-  return intro('Privacy','Lees welke gegevens deze versie gebruikt.')+'<div class="panel stack"><p>Je profiel, favorieten, sollicitaties en notities worden in de opslag van deze browser bewaard. Via Instellingen kun je ze exporteren en wissen. Personen met toegang tot dit browserprofiel kunnen de gegevens inzien.</p><p>De server haalt openbare vacaturegegevens op bij aangesloten werkgeversborden. Als je de kaart opent, haalt je browser de kaart bij OpenStreetMap op. Pilot verwerkt je zoektekst in je browser.</p>'+link('Instellingen','instellingen')+'</div>';
+  return intro('Privacy','Lees welke gegevens deze versie gebruikt.')+'<div class="panel stack"><p>Je profiel, cv-concept, favorieten, sollicitaties en notities worden in de opslag van deze browser bewaard. Via Instellingen kun je ze exporteren en wissen. Personen met toegang tot dit browserprofiel kunnen de gegevens inzien.</p><p>De server haalt openbare vacaturegegevens op bij aangesloten werkgeversborden. Als je de kaart opent, haalt je browser de kaart bij OpenStreetMap op. Pilot verwerkt je zoektekst in je browser.</p>'+link('Instellingen','instellingen')+'</div>';
 }
 
-const views={dashboard,home:()=>intro('Welkom bij JobPilot','Vind vacatures die passen bij wat jij zoekt.')+hero()+'<div class="bottomline">'+link('Stel je zoekprofiel in','onboarding','user')+'</div>',vacatures:jobSearch,vergelijken:comparePage,profiel:profilePage,onboarding:profilePage,opgeslagen:savedPage,ontdekken:discovery,tracker,pilot,dna,werkgevers:employers,kaart:mapPage,instellingen:settings,calculator,assistent:assistant,privacy};
+function cvPage() {
+  return intro('Cv-maker','Maak een cv met je ervaring, opleiding en kwaliteiten.')+cvEditor(state.cv||{},{escape,field,area});
+}
+
+const views={dashboard,home:()=>intro('Welkom bij JobPilot','Vind vacatures die passen bij wat jij zoekt.')+hero()+'<div class="bottomline">'+link('Stel je zoekprofiel in','onboarding','user')+'</div>',vacatures:jobSearch,vergelijken:comparePage,profiel:profilePage,onboarding:profilePage,opgeslagen:savedPage,ontdekken:discovery,tracker,cv:cvPage,pilot,dna,werkgevers:employers,kaart:mapPage,instellingen:settings,calculator,assistent:assistant,privacy};
 function dialog(title,content) {
   const box=$('#dialog');
   box.innerHTML='<div class="section-head"><h2>'+title+'</h2>'+smallBtn('Sluiten','close','x')+'</div>'+content;
@@ -269,6 +274,17 @@ function showDaily() {
   dialog('JobPilot Daily','<div class="stack"><p>'+dailySummary(jobs)+'</p><p>Bestbetaald: '+(bestPay?escape(bestPay.title)+' · '+money(bestPay.hourly):'Geen bevestigd uurloon')+'<br>Hoogste carrièrewaarde: '+(career?escape(career.title):'Geen nieuwe vacature met een carrière-indicatie')+'<br>Nieuwe vacatures bij gevolgde werkgevers: '+followed.length+'</p>'+deadlines.map(x=>'<p>'+escape(x.job.title)+' · Deadline '+date(x.deadline)+'</p>').join('')+top.map(j=>card(j)).join('')+'</div>');
 }
 function bindView() {
+  const cvForm=$('#cv-form');
+  if(cvForm) cvForm.addEventListener('input',event=>{
+    const input=event.target;
+    if(!input.name) return;
+    const row=input.closest('fieldset');
+    const draft=state.cv ??= {};
+    const item=row ? draft[row.dataset.section][Number(row.dataset.index)] : draft;
+    item[input.name]=input.value;
+    persist();
+    $('#cv-paper').innerHTML=cvPreview(draft,escape);
+  });
   for(const key of ['search']) for(const button of document.querySelectorAll('[data-action="'+key+'"]')) button.disabled=loading;
   const map=$('[name=map]');
   if(map) map.addEventListener('change',()=>{selectedMap=map.value;render();$('[name=map]')?.focus();});
@@ -295,6 +311,29 @@ function exportData() {
 }
 const formActions=new Set(['filters','profile','pilot','dna','salary','assistant','trackSave','reportSave']);
 document.addEventListener('click',event=>{
+  const cvButton=event.target.closest('[data-cv]');
+  if(cvButton) {
+    const draft=state.cv ??= {};
+    const action=cvButton.dataset.cv;
+    if(action==='print') {
+      if(!draft.name?.trim()) {toast('Vul je naam in voordat je het cv opslaat.');$('#cv-form [name=name]').focus();return;}
+      if($('#cv-form').reportValidity()) window.print();
+      return;
+    }
+    if(action==='profile') {
+      state.cv=fillFromProfile(draft,profile);
+      toast('Lege cv-onderdelen aangevuld vanuit je profiel.');
+    }
+    const key=cvButton.closest('[data-section]')?.dataset.section;
+    if(action==='add') (draft[key] ??= []).push({});
+    if(action==='remove') draft[key].splice(Number(cvButton.closest('fieldset').dataset.index),1);
+    persist();
+    render();
+    if(action==='add') document.querySelectorAll('#cv-form [data-section="'+key+'"] [name=title]')[draft[key].length-1]?.focus();
+    if(action==='remove') $('#cv-form [data-cv=add][data-section="'+key+'"]')?.focus();
+    if(action==='profile') $('[data-cv=profile]')?.focus();
+    return;
+  }
   const button=event.target.closest('[data-action]');
   if(!button) return;
   const action=button.dataset.action;
@@ -315,7 +354,7 @@ document.addEventListener('click',event=>{
     case 'employerJobs': filters={query:'',minimum:'',status:'',sort:'score',distance:'',hours:'',source:token};location.hash='vacatures';break;
     case 'resetDna': state.dna={};persist();render();toast('Job DNA gereset.');break;
     case 'export': exportData();break;
-    case 'confirmReset': dialog('Lokale gegevens wissen?','<p>Hiermee verwijder je je opgeslagen profiel, favorieten en sollicitaties uit deze browser.</p><hr>'+btn('Wis mijn lokale gegevens','reset','primary'));break;
+    case 'confirmReset': dialog('Lokale gegevens wissen?','<p>Hiermee verwijder je onder meer je profiel, cv-concept, favorieten en sollicitaties uit deze browser.</p><hr>'+btn('Wis mijn lokale gegevens','reset','primary'));break;
     case 'reset': localStorage.removeItem('jobpilot:state');localStorage.removeItem('jobpilot:profile');location.reload();break;
   }
 });
