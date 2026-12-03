@@ -1,4 +1,5 @@
 import {icon} from './icons.js';
+import {mountVacancyMap} from './vacancy-map.js';
 import {cvEditor, cvPreview, fillFromProfile} from './cv.js';
 import {defaultProfile, assess, salary, parsePilot, split, position} from './model.js';
 
@@ -21,6 +22,7 @@ let limit = 12;
 let messages = [];
 let activeJob = '';
 let selectedMap = '';
+let disposeMap;
 const stages = ['Interessant','Opgeslagen','Gesolliciteerd','Uitgenodigd','Sollicitatiegesprek','Aanbod ontvangen','Afgewezen','Aangenomen'];
 const menus = [
   ['Werkruimte',[['dashboard','Dashboard','grid'],['vacatures','Vacatures zoeken','search'],['ontdekken','Ontdekken','compass'],['kaart','Vacaturekaart','map']]],
@@ -58,6 +60,8 @@ function navigation(id,label,symbol) {
 }
 
 function render() {
+  disposeMap?.();
+  disposeMap=undefined;
   document.documentElement.dataset.theme = state.theme;
   $('#side').innerHTML = '<a class="brand" href="#home" aria-label="JobPilot startpagina"><img src="/icon.svg" alt=""><span>JobPilot</span></a><nav aria-label="Hoofdnavigatie">'+menus.map(([title,items])=>'<div class="navgroup"><div class="nav-title">'+title+'</div>'+items.map(x=>navigation(...x)).join('')+'</div>').join('')+'</nav><div class="side-end"><button aria-label="Thema wisselen" data-action="theme">'+icon(state.theme==='dark'?'sun':'moon',17)+'<span>'+(state.theme==='dark'?'Licht thema':'Donker thema')+'</span></button><a href="#privacy">Privacy</a></div>';
   $('#top').innerHTML = '<div class="crumb"><span>Werkruimte</span>'+icon('chevron',13)+'<strong>'+pages[page()]+'</strong></div><div class="toolbar">'+smallBtn('Meldingen','notifications','bell')+'<a class="top-profile" href="#profiel"><span class="avatar">JP</span><span>Mijn profiel<small>'+escape(profile.city)+'</small></span></a></div>';
@@ -250,10 +254,9 @@ function mapPage() {
   const jobs=filtered().filter(j=>position(j.location));
   const options=jobs.map(j=>[j.id,j.title+' · '+j.location]);
   const selected=jobs.find(j=>j.id===selectedMap)||jobs[0];
-  const point=position(selected?.location)||position(profile.city);
-  const map=point?'<iframe class="map" title="OpenStreetMap · '+(selected?'plaatscentrum van gekozen vacature':'regio rond je woonplaats')+'" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+[point[1]-.12,point[0]-.065,point[1]+.12,point[0]+.065].join('%2C')+'&amp;layer=mapnik'+(selected?'&amp;marker='+point.join('%2C'):'')+'"></iframe>':'';
+  const map='<div id="vacancy-map" class="map" role="region" aria-label="Kaart met vacaturelocaties"></div>';
   const summary=catalog.checked?`${jobs.length} ${jobs.length===1?'vacature':'vacatures'} met een bekende locatie binnen de actieve filters.`+(catalog.reserve?' Opgeslagen versie van '+date(catalog.checked)+'.':''):loading?'Vacatures ophalen…':'Er zijn nog geen vacatures opgehaald.';
-  return intro('Vacaturekaart','Kies een vacature om het plaatscentrum op de kaart te zien.',btn('Ververs vacatures','search','','search'))+
+  return intro('Vacaturekaart','Klik op een marker om de vacatures op die locatie te zien. Markers staan op het plaatscentrum.',btn('Ververs vacatures','search','','search'))+
     '<div class="panel stack"><p role="status">'+summary+'</p>'+(searchError?notice(escape(searchError)):'')+
     (selected?select('Vacaturelocatie','map',selected.id,options):catalog.checked?btn('Wis filters','clear'):'')+
     map+(selected?card(selected):'')+link('Salaris- en afstandsfilters','vacatures','filter')+'</div>';
@@ -351,6 +354,10 @@ function showDaily() {
   dialog('JobPilot Daily','<div class="stack"><p>'+dailySummary(jobs)+'</p><p>Bestbetaald: '+(bestPay?escape(bestPay.title)+' · '+money(bestPay.hourly):'Geen bevestigd uurloon')+'<br>Hoogste carrièrewaarde: '+(career?escape(career.title):'Geen nieuwe vacature met een carrière-indicatie')+'<br>Nieuwe vacatures bij gevolgde werkgevers: '+followed.length+'</p>'+deadlines.map(x=>'<p>'+escape(x.job.title)+' · Deadline '+date(x.deadline)+'</p>').join('')+top.map(j=>card(j)).join('')+'</div>');
 }
 function bindView() {
+  const mapContainer=$('#vacancy-map');
+  if(mapContainer) disposeMap=mountVacancyMap(mapContainer,{
+    jobs:filtered(),home:position(profile.city),selectedId:selectedMap,onSelect:job=>details(job)
+  });
   const sort=$('.vacancy-results-bar select');
   if(sort) sort.addEventListener('change',()=>sort.form.requestSubmit());
   const cvForm=$('#cv-form');

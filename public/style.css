@@ -12,6 +12,13 @@ main{max-width:1530px;margin:auto;padding:28px 35px 52px}.intro{display:flex;jus
 @media(max-width:640px){.shell{margin:0}#side{display:none}#top{height:57px}.crumb>span:first-child,.crumb>svg,.top-profile>span:nth-child(2){display:none}main{padding:19px 14px 92px}.intro{margin-bottom:15px;align-items:flex-start}.date{display:none}.hero{min-height:238px;padding:22px 18px}.hero h2{max-width:330px;font-size:32px}.hero p{max-width:266px}.rings{width:135px;right:-20px;opacity:.34}.orbit{right:-170px}.metrics{grid-template-columns:repeat(2,1fr);gap:8px;margin:11px 0 18px}.dashboard-grid,.cards,.form-grid{grid-template-columns:1fr}.filters{grid-template-columns:1fr 1fr}.hero-tag{font-size:10px}.panel{padding:14px}#mobile{position:fixed;inset:auto 0 0;z-index:3;display:grid;grid-template-columns:repeat(5,1fr);background:var(--paper);border-top:1px solid var(--line);padding:3px 4px max(5px,env(safe-area-inset-bottom))}#mobile .navitem{display:grid;justify-items:center;gap:2px;color:var(--muted);font-size:10px;padding:5px 0;line-height:14px}#mobile .navitem span{display:block}#mobile .navitem.current{box-shadow:none;background:var(--soft);color:var(--blue)}#mobile .navitem.current svg{color:inherit}#toast{bottom:70px;right:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
+#vacancy-map{isolation:isolate;background:var(--bg)}
+.vacancy-marker{display:grid;place-items:center;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:#315cf5;color:white;box-shadow:0 1px 5px #10245275;font-weight:800;font-size:12px}
+.vacancy-marker:empty::after{content:'';width:6px;height:6px;border-radius:50%;background:#fff}
+.vacancy-marker-popup ul{list-style:none;padding:0;margin:6px 0 0}
+.vacancy-marker-popup li+li{border-top:1px solid #e6eaf2;margin-top:6px;padding-top:6px}
+.vacancy-marker-popup .vacancy-title{color:#2549cc;font-size:13px;font-weight:700}
+.vacancy-marker-popup small{display:block;color:#586681}
 .vacancy-page-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0 24px}
 .vacancy-page-heading h1{font-size:clamp(29px,3vw,38px);letter-spacing:-.04em}
 .vacancy-page-heading p{margin-top:5px;font-size:14px}
