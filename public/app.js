@@ -36,7 +36,7 @@ const empty = (title,description,action='',symbol='search')=>'<div class="panel 
 const intro = (title,sub='',extra='')=>'<div class="intro"><div><h1>'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div>'+extra+'</div>';
 const section = (title,sub='',action='')=>'<div class="section-head"><div><h2>'+title+'</h2>'+(sub?'<p>'+sub+'</p>':'')+'</div>'+action+'</div>';
 const field = (label,name,value='',type='text',more='')=>'<label class="field">'+label+'<input name="'+name+'" type="'+type+'" value="'+escape(value)+'" '+more+'></label>';
-const select = (label,name,value,options)=>'<label class="field">'+label+'<select name="'+name+'">'+options.map(([id,title])=>'<option value="'+escape(id)+'" '+(value===id?'selected':'')+'>'+escape(title)+'</option>').join('')+'</select></label>';
+const select = (label,name,value,options,form='')=>'<label class="field">'+label+'<select name="'+name+'"'+(form?' form="'+escape(form)+'"':'')+'>'+options.map(([id,title])=>'<option value="'+escape(id)+'" '+(value===id?'selected':'')+'>'+escape(title)+'</option>').join('')+'</select></label>';
 const area = (label,name,value='')=>'<label class="field">'+label+'<textarea name="'+name+'" maxlength="3000">'+escape(value)+'</textarea></label>';
 const notice = text=>'<div class="notice">'+text+'</div>';
 const persist = ()=>save('state',state);
@@ -68,11 +68,34 @@ function render() {
 function card(job,{swipe=false}={}) {
   const match=job.match || assess(job,profile);
   const flag=match.status==='Geen match'?'bad':match.status==='Mogelijke match'?'possible':'';
-  const id=escape(job.id);
-  const label=job.closed?'Gesloten':match.status;
-  const why=match.related.length?'Gevonden aansluiting op '+match.related.slice(0,3).join(', ')+'.':match.missing.length?'Nog te controleren: '+match.missing.join(', ')+'.':'Bekijk de onderbouwing van je matchscore.';
-  const location=escape(job.location);
-  return '<article class="job '+(swipe?'single':'')+'" data-job="'+id+'"><div class="card-title"><div class="monogram">'+escape(job.company.slice(0,1))+'</div><div><h3>'+escape(job.title)+'</h3><div class="company">'+escape(job.company)+'</div></div><span class="score '+flag+'">'+match.score+'% · '+label+'</span></div><div class="meta"><span>'+icon('pin',14)+location+(match.km==null?'':' · '+match.km+' km')+'</span><span>'+icon('euro',14)+(job.hourly==null?'Loon onbekend':money(job.hourly)+' / uur')+'</span><span>'+icon('clock',14)+(job.hoursMin==null?'Uren onbekend':job.hoursMin+(job.hoursMax!==job.hoursMin?'–'+job.hoursMax:'')+' uur')+'</span></div><p class="small">'+escape(why)+'</p><p class="small">'+escape(job.source)+' · '+(job.published?'Gepubliceerd op '+date(job.published):'Publicatiedatum onbekend')+'</p><div class="job-footer">'+btn('Bekijk vacature','detail')+smallBtn('Waarom past dit bij mij?','why','info')+'<a class="btn" href="'+escape(job.url)+'" target="_blank" rel="noopener noreferrer">Solliciteer</a><span class="spacer"></span>'+smallBtn('Bewaar vacature','save','save',Boolean(state.saved[job.id]))+smallBtn('Vergelijk vacature','compare','compare',state.compare.includes(job.id))+smallBtn('Niet interessant','hide','x')+'</div></article>';
+  const label=job.closed?'Gesloten':match.status+' · '+match.score+'%';
+  const location=escape(job.location)+(match.km==null?'':' · '+match.km+' km');
+  const pay=job.hourly==null?'Loon onbekend':money(job.hourly)+' per uur';
+  const hours=job.hoursMin==null?'Uren onbekend':job.hoursMin+(job.hoursMax!==job.hoursMin?'–'+job.hoursMax:'')+' uur per week';
+  return `<article class="job vacancy-card ${swipe?'single':''}" data-job="${escape(job.id)}">
+    <div class="vacancy-body">
+      <div class="vacancy-heading">
+        <div class="vacancy-employer-icon" aria-hidden="true">${escape(job.company.slice(0,2).toUpperCase())}</div>
+        <div><h3><button type="button" class="vacancy-title" data-action="detail">${escape(job.title)}</button></h3>
+        <p class="vacancy-employer">${escape(job.company)}</p></div>
+        ${smallBtn('Bewaar vacature','save','save',Boolean(state.saved[job.id]))}
+      </div>
+      <dl class="vacancy-facts">
+        <div><dt aria-label="Locatie">${icon('pin',16)}</dt><dd>${location}</dd></div>
+        <div><dt aria-label="Uurloon">${icon('euro',16)}</dt><dd>${pay}</dd></div>
+        <div><dt aria-label="Werkuren">${icon('clock',16)}</dt><dd>${hours}</dd></div>
+      </dl>
+      <button type="button" class="score vacancy-status ${flag}" data-action="why" title="Bekijk de onderbouwing">${label}</button>
+    </div>
+    <footer class="vacancy-footer">
+      <span class="vacancy-date" title="${escape(job.source)}">${job.published?'Gepubliceerd op '+date(job.published):'Publicatiedatum onbekend'}</span>
+      <div class="vacancy-actions">
+        ${smallBtn('Vergelijk vacature','compare','compare',state.compare.includes(job.id))}
+        ${smallBtn('Niet interessant','hide','x')}
+        <a class="btn" href="${escape(job.url)}" target="_blank" rel="noopener noreferrer">Solliciteer</a>
+      </div>
+    </footer>
+  </article>`;
 }
 
 function dashboard() {
@@ -83,7 +106,8 @@ function dashboard() {
   const metric = (label,value,symbol,color='')=>'<div class="metric"><div class="tile-icon '+color+'">'+icon(symbol,19)+'</div><div><span class="label">'+label+'</span><strong>'+value+'</strong></div></div>';
   const list = loading ? '<div class="skeleton"></div><div class="skeleton"></div>' : matches.length ? matches.slice(0,4).map(j=>card(j)).join('') : empty(catalog.checked?'Geen passende vacatures gevonden':'Je beste matches verschijnen hier',catalog.checked?'Bekijk alle gevonden vacatures of pas je profiel handmatig aan.':'Start een zoekopdracht om actuele vacatures uit de aangesloten bronnen op te halen.',catalog.checked?link('Bekijk alle vacatures','vacatures'):btn('Vacatures ophalen','search','','search'));
   return intro('Jouw dashboard','Dit is jouw persoonlijke overzicht van passende vacatures en sollicitaties.','<time class="date">'+icon('clock',15)+headingDate()+'</time>')+
-    hero()+ '<div class="metrics">'+metric('Nieuwe vacatures',fresh.length,'box')+metric('Bevestigde matches',jobs.filter(j=>j.match.status==='Bevestigde match').length,'target','green')+metric('Gem. bevestigd uurloon',pay.length?money(pay.reduce((a,b)=>a+b)/pay.length):'—','euro','gold')+metric('Opgeslagen vacatures',Object.keys(state.saved).length,'save','purple')+'</div>'+
+    '<section class="panel dashboard-search"><div><h2>Vacatures zoeken</h2><p class="small">'+(loading?'Actuele vacatures ophalen bij de aangesloten bronnen.':'Zoek actuele vacatures op basis van je profiel.')+'</p></div>'+btn(loading?'Bezig met zoeken…':'Vind mijn beste baan','search','primary','search')+'</section>'+
+    '<div class="metrics">'+metric('Nieuwe vacatures',fresh.length,'box')+metric('Bevestigde matches',jobs.filter(j=>j.match.status==='Bevestigde match').length,'target','green')+metric('Gem. bevestigd uurloon',pay.length?money(pay.reduce((a,b)=>a+b)/pay.length):'—','euro','gold')+metric('Opgeslagen vacatures',Object.keys(state.saved).length,'save','purple')+'</div>'+
     '<div class="dashboard-grid"><section class="stack">'+section('Beste matches','Op basis van jouw persoonlijke profiel',link('Alle vacatures','vacatures'))+(searchError?notice(escape(searchError)):'')+list+'</section><aside class="stack"><div class="panel daily"><div class="inline"><div class="tile-icon">'+icon('spark',18)+'</div><h2>JobPilot Daily</h2></div><p>'+dailySummary(fresh)+'</p>'+btn('Bekijk je dagoverzicht','daily','','clock')+'</div><div class="panel"><div class="section-head"><h2>Mijn zoekprofiel</h2><a class="textbtn" href="#profiel">Bewerken</a></div><div class="quickline"><span>Woonplaats</span><b>'+escape(profile.city)+'</b></div><div class="quickline"><span>Zoekradius</span><b>'+escape(profile.distance)+' km</b></div><div class="quickline"><span>Minimaal uurloon</span><b>'+money(+profile.minimum)+'</b></div><div class="quickline"><span>Werkuren</span><b>'+escape(profile.hoursMin)+'–'+escape(profile.hoursMax)+' uur</b></div></div><div class="panel"><h2>Vacatures per sector</h2>'+sectorBars(jobs)+'</div></aside></div>';
 }
 
@@ -113,11 +137,50 @@ function filtered() {
 function jobSearch() {
   const jobs=filtered();
   const sources=[['','Alle bronnen'],...directory.map(s=>[s.token,s.employer])];
-  return intro('Vacatures zoeken','Doorzoek actuele vacatures en controleer waarop een match is gebaseerd.',btn(loading?'Bezig met zoeken…':'Ververs vacatures','search','primary','search'))+
-    '<div class="stack"><form id="filters" class="panel filters">'+field('Zoeken','query',filters.query,'search','placeholder="Functie, bedrijf of plaats"')+field('Min. € per uur','minimum',filters.minimum,'number','min="0" step="0.01"')+field('Max. afstand (km)','distance',filters.distance,'number','min="0" step="1"')+select('Matchstatus','status',filters.status,statusOptions)+btn('Filteren','filters','primary','filter')+field('Uren per week','hours',filters.hours,'number','min="1" max="60"')+select('Bron','source',filters.source,sources)+select('Sorteren','sort',filters.sort,sortOptions)+btn('Wis filters','clear')+'</form>'+
-    (searchError?notice(escape(searchError)):'')+section(jobs.length+' vacatures',catalog.checked?'Broncontrole op '+date(catalog.checked):'Voer een zoekopdracht uit om de catalogus te vullen.')+
-    (loading?'<div class="skeleton"></div>':jobs.length?'<div class="cards">'+jobs.slice(0,limit).map(j=>card(j)).join('')+'</div>':empty('Geen resultaten',catalog.checked?'Probeer bijvoorbeeld een vergelijkbare functietitel of wis een aanvullend filter. Je profiel blijft behouden.':'Haal eerst actuele vacatures op.',catalog.checked?btn('Wis filters','clear'):btn('Vacatures ophalen','search','primary'))) +
-    (jobs.length>limit?'<div class="bottomline">'+btn('Toon meer vacatures','more')+'</div>':'')+'</div>';
+  const visible=Math.min(limit,jobs.length);
+  const resultText=loading?'Vacatures ophalen…':jobs.length===1?'1 vacature':jobs.length?`1–${visible} van ${jobs.length} vacatures`:'0 vacatures';
+  const open=matchMedia('(min-width: 760px)').matches?' open':'';
+  return `<div class="vacancy-directory">
+    <div class="vacancy-page-heading">
+      <div><h1>Vacatures</h1><p>${catalog.checked?'Laatst opgehaald op '+date(catalog.checked):'Vacatures van aangesloten werkgevers'}</p></div>
+      ${btn(loading?'Bezig met zoeken…':'Ververs vacatures','search','','search')}
+    </div>
+    <div class="vacancy-layout">
+      <details class="vacancy-filters"${open}>
+        <summary>${icon('filter',18)} Filters</summary>
+        <form id="filters" class="vacancy-filter-form">
+          <fieldset><legend>Locatie</legend>
+            <p class="small distance-origin">Vanaf ${escape(profile.city)}</p>
+            ${field('Max. afstand (km)','distance',filters.distance,'number','min="0" step="1"')}
+          </fieldset>
+          <fieldset><legend>Salaris en uren</legend>
+            ${field('Min. € per uur','minimum',filters.minimum,'number','min="0" step="0.01"')}
+            ${field('Uren per week','hours',filters.hours,'number','min="1" max="60"')}
+          </fieldset>
+          <fieldset><legend>Match en bron</legend>
+            ${select('Matchstatus','status',filters.status,statusOptions)}
+            ${select('Bron','source',filters.source,sources)}
+          </fieldset>
+          <div class="actions">${btn('Filteren','filters','primary')}${btn('Wis filters','clear')}</div>
+        </form>
+      </details>
+      <section class="vacancy-results" aria-label="Zoekresultaten" aria-busy="${loading}">
+        <div class="vacancy-search-row">
+          <label class="vacancy-search-field">${icon('search',18)}<input form="filters" name="query" type="search" aria-label="Zoek vacatures" placeholder="Functie, bedrijf of plaats" value="${escape(filters.query)}"></label>
+          <button type="submit" class="btn" form="filters" data-action="filters">Zoeken</button>
+        </div>
+        <div class="vacancy-results-bar">
+          <p id="vacancy-count" role="status" tabindex="-1">${resultText}</p>
+          ${select('Sorteren','sort',filters.sort,sortOptions,'filters')}
+        </div>
+        ${searchError?notice(escape(searchError)):''}
+        ${loading?'<div class="vacancy-grid"><div class="skeleton"></div><div class="skeleton"></div></div>':
+          jobs.length?'<div class="vacancy-grid">'+jobs.slice(0,limit).map(j=>card(j)).join('')+'</div>':
+          empty('Geen vacatures gevonden',catalog.checked?'Zoek op een andere term of wis je filters.':'Haal eerst actuele vacatures op.',catalog.checked?btn('Wis filters','clear'):btn('Vacatures ophalen','search','primary'))}
+        ${jobs.length>limit?'<div class="bottomline">'+btn('Toon meer vacatures','more')+'</div>':''}
+      </section>
+    </div>
+  </div>`;
 }
 
 function details(job,whyOnly=false) {
@@ -274,6 +337,8 @@ function showDaily() {
   dialog('JobPilot Daily','<div class="stack"><p>'+dailySummary(jobs)+'</p><p>Bestbetaald: '+(bestPay?escape(bestPay.title)+' · '+money(bestPay.hourly):'Geen bevestigd uurloon')+'<br>Hoogste carrièrewaarde: '+(career?escape(career.title):'Geen nieuwe vacature met een carrière-indicatie')+'<br>Nieuwe vacatures bij gevolgde werkgevers: '+followed.length+'</p>'+deadlines.map(x=>'<p>'+escape(x.job.title)+' · Deadline '+date(x.deadline)+'</p>').join('')+top.map(j=>card(j)).join('')+'</div>');
 }
 function bindView() {
+  const sort=$('.vacancy-results-bar select');
+  if(sort) sort.addEventListener('change',()=>sort.form.requestSubmit());
   const cvForm=$('#cv-form');
   if(cvForm) cvForm.addEventListener('input',event=>{
     const input=event.target;
@@ -365,7 +430,7 @@ document.addEventListener('submit',async event=>{
   event.preventDefault();
   switch(form.id) {
     case 'filters':
-      filters=values;limit=12;render();$('#filters input[name=query]')?.focus();break;
+      filters=values;limit=12;render();$('#vacancy-count')?.focus();break;
     case 'profile': {
       const weights=Array.from({length:5},(_,i)=>Number(values['weight'+i]));
       if(weights.reduce((a,b)=>a+b,0)!==100) {toast('De vijf gewichten moeten samen 100% zijn.');return;}
