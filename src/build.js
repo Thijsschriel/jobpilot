@@ -1,5 +1,6 @@
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {assetTypes} from './types.js';
+import {renderPublishedVacancies} from './published-vacancies.js';
 
 const assets = Object.fromEntries(await Promise.all(Object.entries(assetTypes).map(async ([name,type])=>[name,[type,await readFile('public/'+name,'utf8')]])));
 try {
@@ -10,6 +11,14 @@ try {
   const snapshot = JSON.stringify({jobs,sources,checked,reserve:true});
   const [type,app] = assets['app.js'];
   assets['app.js'] = [type,app.replace('const bundledCatalog = null;',()=>`const bundledCatalog = ${snapshot};`)];
+  const [htmlType,html] = assets['index.html'];
+  const vacancies = renderPublishedVacancies({jobs,checked});
+  const content = '<main id="content" tabindex="-1"></main>';
+  assets['index.html'] = [htmlType,html.replace(content,()=>'<main id="content" tabindex="-1"><p><a class="btn" href="/vacatures">Bekijk vacatures direct</a></p></main>')];
+  assets.vacatures = [htmlType,html
+    .replace(/<script type="module"[^>]*><\/script>/,'')
+    .replace(/<div class="shell">/,'<div>')
+    .replace(content,()=>'<main id="content" tabindex="-1">'+vacancies+'</main>')];
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }

@@ -144,7 +144,7 @@ function jobSearch() {
   return `<div class="vacancy-directory">
     <div class="vacancy-page-heading">
       <div><h1>Vacatures</h1><p>${catalog.checked?(catalog.reserve?'Opgeslagen versie van ':'Laatst opgehaald op ')+date(catalog.checked):'Vacatures van aangesloten werkgevers'}</p></div>
-      ${btn(loading?'Bezig met zoeken…':'Ververs vacatures','search','','search')}
+      <div class="actions">${bundledCatalog?'<a class="btn" href="/vacatures">Vacatures direct bekijken</a>':''}${btn(loading?'Bezig met zoeken…':'Ververs vacatures','search','','search')}</div>
     </div>
     <div class="vacancy-layout">
       <details class="vacancy-filters"${open}>
