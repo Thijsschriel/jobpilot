@@ -47,6 +47,9 @@ test('de API bewaart een gesloten vacature en bewaart de index bij totale bronui
   const req=()=>new Request('https://jobpilot.test/api/cron',{method:'POST',headers:{authorization:'Bearer test-secret'}});
   const env={JOBPILOT_CRON_SECRET:'test-secret'};
   assert.equal((await api(req(),{})).status,401);
+  const browserSearch=await api(new Request('https://jobpilot.test/api/jobs?refresh=1'));
+  assert.equal(browserSearch.status,200);
+  assert.equal((await browserSearch.json()).jobs.length,2);
   assert.equal((await api(req(),env)).status,200);
   assert.equal(snapshot.jobs.length,2);
   mode='closed';

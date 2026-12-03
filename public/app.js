@@ -293,20 +293,34 @@ async function apiJson(url,options) {
   return {response,result};
 }
 
+async function loadReserve() {
+  if(catalog.checked) return;
+  try {
+    const {response,result}=await apiJson('/catalog.json');
+    if(response.ok && result?.checked && Array.isArray(result.jobs) && !catalog.checked) {
+      catalog={...result,reserve:true};
+    }
+  } catch {
+    // Local installations may have no bundled reserve.
+  }
+}
+
 async function search() {
   if(loading) return;
   loading=true;
   searchError='';
   render();
   try {
-    const {response,result}=await apiJson('/api/search',{method:'POST'});
+    const {response,result}=await apiJson('/api/jobs?refresh=1',{cache:'no-store',signal:AbortSignal.timeout(22000)});
     if(Array.isArray(result?.jobs) && (result.jobs.length || response.ok || !catalog.checked)) catalog=result;
     if(!response.ok) throw new Error(result.error||'Zoeken is mislukt.');
     const failed=result.sources.filter(s=>!s.ok).map(s=>s.employer);
     if(failed.length) searchError='Bron tijdelijk niet bereikbaar: '+failed.join(', ')+'. Eerder opgehaalde resultaten kunnen nog zichtbaar zijn.';
     toast(result.jobs.filter(j=>!j.closed).length+' openstaande vacatures in de catalogus.');
   } catch(error) {
+    await loadReserve();
     searchError=error.message==='Failed to fetch'?'De server is tijdelijk niet bereikbaar.':error.message;
+    if(catalog.reserve) searchError='Live ophalen is tijdelijk mislukt. Je ziet vacatures die op '+date(catalog.checked)+' zijn opgehaald.';
     toast(searchError);
   } finally { loading=false;render(); }
 }

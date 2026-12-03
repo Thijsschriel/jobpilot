@@ -41,11 +41,12 @@ export function createApi({read, write, fetcher=fetch}) {
     const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
     const reply = (data,status=200)=>Response.json(data,{status,headers});
     if (url.pathname === '/api/sources' && request.method === 'GET') return reply(sourceDirectory);
-    if (url.pathname === '/api/jobs' && request.method === 'GET') {
+    const refreshFromBrowser = url.pathname === '/api/jobs' && request.method === 'GET' && url.searchParams.get('refresh') === '1';
+    if (url.pathname === '/api/jobs' && request.method === 'GET' && !refreshFromBrowser) {
       return reply(await read() || {jobs:[],sources:[],checked:null,duplicates:0});
     }
     const cron = url.pathname === '/api/cron';
-    if ((url.pathname === '/api/search' || cron) && request.method === 'POST') {
+    if (refreshFromBrowser || ((url.pathname === '/api/search' || cron) && request.method === 'POST')) {
       if (cron && (!env.JOBPILOT_CRON_SECRET || request.headers.get('authorization') !== 'Bearer '+env.JOBPILOT_CRON_SECRET)) return reply({error:'Geen toegang.'},401);
       if (!cron && request.headers.get('origin') && request.headers.get('origin') !== url.origin) return reply({error:'Geen toegang.'},403);
       const existing = await read();
