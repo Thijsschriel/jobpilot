@@ -23,6 +23,12 @@ try {
   if (error.code !== 'ENOENT') throw error;
 }
 const code = await Promise.all(['src/vacancies.js','src/api.js'].map(file=>readFile(file,'utf8')));
+if (process.argv.includes('--vercel')) {
+  if (!assets.vacatures) throw new Error('Geen vacatureoverzicht. Haal eerst vacatures op met node src/snapshot.js.');
+  await mkdir('dist/vercel',{recursive:true});
+  await Promise.all(Object.entries(assets).map(([name,[,body]])=>
+    writeFile('dist/vercel/'+(name==='vacatures'?'vacatures.html':name),body)));
+}
 await mkdir('dist/server',{recursive:true});
 await writeFile('dist/server/index.js', code.join('\n').replace(/^import .*;$/gm,'') + '\nconst assets = '+JSON.stringify(assets)+';\n'+await readFile('src/worker.js','utf8'));
 

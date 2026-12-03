@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "buildCommand": "node src/snapshot.js && node src/build.js --vercel",
+  "outputDirectory": "dist/vercel",
+  "cleanUrls": true
+}
