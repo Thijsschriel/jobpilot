@@ -176,7 +176,7 @@ function jobSearch() {
         ${searchError?notice(escape(searchError)):''}
         ${loading?'<div class="vacancy-grid"><div class="skeleton"></div><div class="skeleton"></div></div>':
           jobs.length?'<div class="vacancy-grid">'+jobs.slice(0,limit).map(j=>card(j)).join('')+'</div>':
-          empty('Geen vacatures gevonden',catalog.checked?'Zoek op een andere term of wis je filters.':'Haal eerst actuele vacatures op.',catalog.checked?btn('Wis filters','clear'):btn('Vacatures ophalen','search','primary'))}
+          empty('Geen vacatures gevonden',catalog.checked?(filters.minimum||filters.hours?'De loon- en urenfilters tonen alleen vacatures waarvoor de bron die gegevens vermeldt.':'Zoek op een andere term of wis je filters.'):'Haal eerst actuele vacatures op.',catalog.checked?btn('Wis filters','clear'):btn('Vacatures ophalen','search','primary'))}
         ${jobs.length>limit?'<div class="bottomline">'+btn('Toon meer vacatures','more')+'</div>':''}
       </section>
     </div>
@@ -250,8 +250,12 @@ function mapPage() {
   const options=jobs.map(j=>[j.id,j.title+' · '+j.location]);
   const selected=jobs.find(j=>j.id===selectedMap)||jobs[0];
   const point=position(selected?.location)||position(profile.city);
-  const map=point?'<iframe class="map" title="OpenStreetMap · plaatscentrum" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+[point[1]-.12,point[0]-.065,point[1]+.12,point[0]+.065].join('%2C')+'&amp;layer=mapnik&amp;marker='+point.join('%2C')+'"></iframe>':'';
-  return intro('Vacaturekaart','Vacatures met een bekende plaats worden op het plaatscentrum getoond.')+'<div class="panel stack">'+(jobs.length?select('Vacaturelocatie','map',selected.id,options):'<p>Er zijn geen resultaten met herkenbare locatie voor de actieve filters.</p>')+map+(selected?card(selected):'')+link('Salaris- en afstandsfilters','vacatures','filter')+'</div>';
+  const map=point?'<iframe class="map" title="OpenStreetMap · '+(selected?'plaatscentrum van gekozen vacature':'regio rond je woonplaats')+'" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+[point[1]-.12,point[0]-.065,point[1]+.12,point[0]+.065].join('%2C')+'&amp;layer=mapnik'+(selected?'&amp;marker='+point.join('%2C'):'')+'"></iframe>':'';
+  const summary=loading?'Vacatures ophalen…':catalog.checked?`${jobs.length} ${jobs.length===1?'vacature':'vacatures'} met een bekende locatie binnen de actieve filters.`:'Er zijn nog geen vacatures opgehaald.';
+  return intro('Vacaturekaart','Kies een vacature om het plaatscentrum op de kaart te zien.',btn('Ververs vacatures','search','','search'))+
+    '<div class="panel stack"><p role="status">'+summary+'</p>'+(searchError?notice(escape(searchError)):'')+
+    (selected?select('Vacaturelocatie','map',selected.id,options):catalog.checked?btn('Wis filters','clear'):'')+
+    map+(selected?card(selected):'')+link('Salaris- en afstandsfilters','vacatures','filter')+'</div>';
 }
 
 function settings() {
@@ -280,15 +284,23 @@ function dialog(title,content) {
   box.innerHTML='<div class="section-head"><h2>'+title+'</h2>'+smallBtn('Sluiten','close','x')+'</div>'+content;
   if(!box.open) box.showModal();
 }
+async function apiJson(url,options) {
+  const response=await fetch(url,options);
+  if(response.status===401 || response.status===403) throw new Error('Je hebt geen toegang tot de vacatureserver. Vernieuw de pagina en meld je zo nodig opnieuw aan.');
+  if(!response.headers.get('content-type')?.includes('application/json')) throw new Error('De vacatureserver is tijdelijk niet bereikbaar. Probeer het opnieuw.');
+  let result;
+  try { result=await response.json(); } catch { throw new Error('Het antwoord van de vacatureserver kon niet worden gelezen. Probeer het opnieuw.'); }
+  return {response,result};
+}
+
 async function search() {
   if(loading) return;
   loading=true;
   searchError='';
   render();
   try {
-    const response=await fetch('/api/search',{method:'POST'});
-    const result=await response.json();
-    if(result.jobs?.length || response.ok || !catalog.checked) catalog=result;
+    const {response,result}=await apiJson('/api/search',{method:'POST'});
+    if(Array.isArray(result?.jobs) && (result.jobs.length || response.ok || !catalog.checked)) catalog=result;
     if(!response.ok) throw new Error(result.error||'Zoeken is mislukt.');
     const failed=result.sources.filter(s=>!s.ok).map(s=>s.employer);
     if(failed.length) searchError='Bron tijdelijk niet bereikbaar: '+failed.join(', ')+'. Eerder opgehaalde resultaten kunnen nog zichtbaar zijn.';
@@ -430,7 +442,10 @@ document.addEventListener('submit',async event=>{
   event.preventDefault();
   switch(form.id) {
     case 'filters':
-      filters=values;limit=12;render();$('#vacancy-count')?.focus();break;
+      filters=values;limit=12;
+      if(!catalog.checked) await search();
+      else render();
+      $('#vacancy-count')?.focus();break;
     case 'profile': {
       const weights=Array.from({length:5},(_,i)=>Number(values['weight'+i]));
       if(weights.reduce((a,b)=>a+b,0)!==100) {toast('De vijf gewichten moeten samen 100% zijn.');return;}
@@ -507,8 +522,14 @@ document.addEventListener('drop',event=>{
   if(!Object.hasOwn(state.tracking,id)) return;
   state.tracking[id].stage=stage;persist();render();
 });
-window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render();$('#content').focus({preventScroll:true});});
+function fetchEmptyCatalog() {
+  if(!catalog.checked && ['vacatures','kaart'].includes(page())) search();
+}
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);render();$('#content').focus({preventScroll:true});fetchEmptyCatalog();});
 render();
-Promise.allSettled([fetch('/api/jobs').then(r=>r.ok?r.json():null).then(data=>{if(data&&!catalog.checked) catalog=data;}),fetch('/api/sources').then(r=>r.ok?r.json():[]).then(data=>{directory=data;})]).then(()=>render());
+Promise.allSettled([
+  apiJson('/api/jobs').then(({response,result})=>{if(response.ok&&Array.isArray(result?.jobs)&&!catalog.checked) catalog=result;}),
+  apiJson('/api/sources').then(({response,result})=>{if(response.ok&&Array.isArray(result)) directory=result;})
+]).then(()=>{render();fetchEmptyCatalog();});
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
